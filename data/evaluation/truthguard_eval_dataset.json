@@ -1,0 +1,125 @@
+{
+  "dataset_name": "TruthGuard Adversarial Verification Benchmark v1",
+  "description": "Synthetic multi-document evaluation cases covering supersession, numerical contradictions, stale documents, conditional applicability, insufficient evidence, and unresolved equal-authority conflicts.",
+  "documents": [
+    {
+      "filename": "HR_Policy_v1.txt",
+      "content": "HR Leave Carry-Forward Policy\nDocument Type: Official Policy\nVersion: v1\nPublication Date: January 2025\nEffective Date: January 1, 2025\nIssued By: Human Resources Department\nApplies To: All full-time employees\n\nSection 4.2 - Annual Leave Carry-Forward\nEmployees can carry forward 10 leave days into the next calendar year.\n"
+    },
+    {
+      "filename": "HR_FAQ.txt",
+      "content": "Human Resources Frequently Asked Questions (FAQ)\nDocument Type: Informational FAQ\nVersion: v1\nPublication Date: February 2025\nEffective Date: February 1, 2025\nIssued By: Employee Helpdesk\nApplies To: All employees\n\nQ: How many unused leave days can I carry forward to next year?\nA: Employees can carry forward 15 leave days at the end of the year.\n"
+    },
+    {
+      "filename": "HR_Policy_Revision_v2.txt",
+      "content": "HR Leave Carry-Forward Policy - Revision v2\nDocument Type: Policy Revision\nVersion: v2\nPublication Date: March 2025\nEffective Date: March 1, 2025\nIssued By: Human Resources Department\nApplies To: All full-time employees\nSupersedes: HR Policy v1\n\nSection 4.2 - Revised Annual Leave Carry-Forward\nEmployees can carry forward 12 leave days into the next calendar year.\nThis revision explicitly supersedes HR Policy v1 dated January 2025.\n"
+    },
+    {
+      "filename": "Travel_Expense_Policy_Global.txt",
+      "content": "Global Corporate Travel Expense Policy\nDocument Type: Official Policy\nVersion: v1\nPublication Date: February 2025\nEffective Date: February 1, 2025\nIssued By: Finance & Travel Compliance\nApplies To: All employees\n\nSection 3.1 - Domestic Business Travel Meals\nEmployees on domestic business travel may claim a daily meal allowance of up to $60 per day.\n"
+    },
+    {
+      "filename": "Travel_Reimbursement_Policy_Corp.txt",
+      "content": "Corporate Travel Reimbursement Standard\nDocument Type: Official Policy\nVersion: v1\nPublication Date: February 2025\nEffective Date: February 1, 2025\nIssued By: Corporate Accounting Office\nApplies To: All employees\n\nSection 2.4 - Domestic Meal Reimbursement Cap\nEmployees on domestic business travel are reimbursed up to $45 per day for meals.\n"
+    },
+    {
+      "filename": "Remote_Work_Policy_A.txt",
+      "content": "Remote Work Eligibility Policy\nDocument Type: Official Policy\nVersion: v1\nPublication Date: January 2025\nEffective Date: January 15, 2025\nIssued By: Workplace Operations\nApplies To: All employees\n\nRemote work is permitted up to 3 days per week for all eligible staff.\n"
+    },
+    {
+      "filename": "Remote_Work_Policy_B.txt",
+      "content": "Hybrid Attendance Policy\nDocument Type: Official Policy\nVersion: v1\nPublication Date: January 2025\nEffective Date: January 15, 2025\nIssued By: Executive Operations\nApplies To: All employees\n\nRemote work is permitted up to 1 day per week for all eligible staff.\n"
+    },
+    {
+      "filename": "PTO_FullTime_Policy.txt",
+      "content": "Paid Time Off Policy - Full-Time\nDocument Type: Official Policy\nVersion: v1\nPublication Date: January 2025\nEffective Date: January 1, 2025\nApplies To: Full-time employees\n\nFull-time employees accrue 20 paid time off days per year.\n"
+    },
+    {
+      "filename": "PTO_PartTime_Policy.txt",
+      "content": "Paid Time Off Policy - Part-Time\nDocument Type: Official Policy\nVersion: v1\nPublication Date: January 2025\nEffective Date: January 1, 2025\nApplies To: Part-time employees\n\nPart-time employees accrue 10 paid time off days per year.\n"
+    },
+    {
+      "filename": "Core_Working_Hours_Policy.txt",
+      "content": "Standard Working Hours Policy\nDocument Type: Official Policy\nVersion: v1\nPublication Date: January 2025\nEffective Date: January 1, 2025\nApplies To: All employees\n\nStandard core working hours are 9:30 AM to 5:30 PM local time Monday through Friday.\n"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "eval_01_leave_supersession",
+      "category": "explicit_supersession",
+      "question": "How many leave days can I carry forward?",
+      "user_applicability": null,
+      "expected_status": "RESOLVED",
+      "expected_primary_doc": "HR_Policy_Revision_v2.txt",
+      "expected_answer_contains": "12",
+      "expected_conflicts_detected": true,
+      "expected_staleness_detected": true
+    },
+    {
+      "case_id": "eval_02_travel_unresolved",
+      "category": "unresolved_equal_authority",
+      "question": "What is the domestic business travel meal allowance?",
+      "user_applicability": null,
+      "expected_status": "UNRESOLVED",
+      "expected_primary_doc": null,
+      "expected_answer_contains": "UNRESOLVED",
+      "expected_conflicts_detected": true,
+      "expected_staleness_detected": false
+    },
+    {
+      "case_id": "eval_03_remote_work_unresolved",
+      "category": "numerical_contradiction_unresolved",
+      "question": "How many remote work days per week are permitted?",
+      "user_applicability": null,
+      "expected_status": "UNRESOLVED",
+      "expected_primary_doc": null,
+      "expected_answer_contains": "UNRESOLVED",
+      "expected_conflicts_detected": true,
+      "expected_staleness_detected": false
+    },
+    {
+      "case_id": "eval_04_pto_conditional_unresolved",
+      "category": "conditional_applicability",
+      "question": "How many paid time off days do employees accrue per year?",
+      "user_applicability": null,
+      "expected_status": "UNRESOLVED",
+      "expected_primary_doc": null,
+      "expected_answer_contains": "UNRESOLVED",
+      "expected_conflicts_detected": true,
+      "expected_staleness_detected": false
+    },
+    {
+      "case_id": "eval_05_pto_fulltime_resolved",
+      "category": "conditional_applicability_with_context",
+      "question": "How many paid time off days do employees accrue per year?",
+      "user_applicability": "Full-time employees",
+      "expected_status": "RESOLVED",
+      "expected_primary_doc": "PTO_FullTime_Policy.txt",
+      "expected_answer_contains": "20",
+      "expected_conflicts_detected": true,
+      "expected_staleness_detected": false
+    },
+    {
+      "case_id": "eval_06_core_hours_consistent",
+      "category": "consistent_single_source",
+      "question": "What are the standard core working hours?",
+      "user_applicability": null,
+      "expected_status": "RESOLVED",
+      "expected_primary_doc": "Core_Working_Hours_Policy.txt",
+      "expected_answer_contains": "9:30",
+      "expected_conflicts_detected": false,
+      "expected_staleness_detected": false
+    },
+    {
+      "case_id": "eval_07_quantum_insufficient",
+      "category": "insufficient_evidence",
+      "question": "What is the quantum encryption key rotation protocol?",
+      "user_applicability": null,
+      "expected_status": "UNRESOLVED",
+      "expected_primary_doc": null,
+      "expected_answer_contains": "UNRESOLVED",
+      "expected_conflicts_detected": false,
+      "expected_staleness_detected": false
+    }
+  ]
+}
