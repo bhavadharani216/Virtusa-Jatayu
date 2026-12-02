@@ -16,12 +16,12 @@ TruthGuard is a 100% local, zero-API-cost multi-agent document question-answerin
 ## Key Features
 
 - **Secure Document Ingestion (`src/ingestion/`, `src/utils/`):** Validates `.pdf` and `.txt` uploads (size limit, magic bytes, path-traversal protection), extracts text with PyMuPDF (`pymupdf`), cleans text, creates overlapping chunks, and extracts metadata (`doc_type`, `version`, `publication_date`, `effective_date`, `authority_level`, `applicability`, `supersedes`) into SQLite.
-- **Hybrid Retrieval Agent (`src/retrieval/`):** Combines Sentence-Transformer embeddings (`all-MiniLM-L6-v2`) in ChromaDB with `BM25Okapi` keyword search and relative-score noise filtering.
+- **Hybrid Retrieval Agent (`src/retrieval/`):** Combines Sentence-Transformer embeddings (`all-MiniLM-L6-v2`) in ChromaDB with `BM25Okapi` keyword search and relative-score noise filtering (`>= 0.48 * best_score`).
 - **Dual-Agent LLM Reasoning (`src/agents/`, `src/llm/`):**
-  - Centralized `LlamaCppClient` (`src/llm/llama_client.py`) talking to `LLAMA_SERVER_URL` (`http://127.0.0.1:8080`) with zero API keys, Pydantic validation, JSON-schema -> `json_object` fallback, retries, and timeouts.
+  - Centralized `LlamaCppClient` (`src/llm/llama_client.py`) talking to `LLAMA_SERVER_URL` (`http://127.0.0.1:8080`) with zero API keys, Pydantic validation, JSON-schema -> `json_object` fallback, context-bounded retries, and `180s` CPU-safe default timeout.
   - **Synthesizer Agent:** Produces a preliminary answer and atomic claim-to-evidence mappings.
   - **Critic / Adversary Agent:** Audits claims (`SUPPORTED`, `CONTRADICTED`, `UNSUPPORTED`, `UNCERTAIN`), detects contradictions/staleness, and downgrades unbacked `SUPPORTED` claims.
-- **Deterministic Resolution Engine (`src/verification/`):** Evaluates explicit supersession, applicability, authority hierarchy, dates, and verified claims to output **`RESOLVED`** or **`UNRESOLVED`** (never assuming newest date = winner).
+- **Deterministic Resolution Engine (`src/verification/`):** Evaluates explicit supersession, applicability, authority hierarchy, dates, and verified/synthesized claims to output **`RESOLVED`** or **`UNRESOLVED`** (never assuming newest date = winner).
 - **Conflict-Aware Evidence Ledger (`src/ledger/`):** SQLite audit trail storing questions, candidate/final answers, claims, supporting/rejected evidence, and reason codes (`SUPPORTED`, `SUPERSEDED`, `CONTRADICTED`, `UNSUPPORTED`, `UNRESOLVED`).
 - **6-Page Streamlit UI (`app.py`, `ui/`):** Dashboard, Document Management, Ask TruthGuard, Evidence Viewer, Conflict Visualization, and Evidence Ledger.
 
@@ -76,9 +76,16 @@ Open `http://localhost:8501`, click **Load Demo HR Dataset** in the sidebar, and
 
 ### 5. Run Automated Tests & Evaluation
 ```powershell
-# Run all 51 unit, UI smoke, and 12-scenario end-to-end tests (mocked LLM)
+# Run all 54 unit, UI smoke, and 12-scenario end-to-end tests (mocked LLM)
 .venv\Scripts\python.exe -m pytest tests\ -v
 
 # Run evaluation benchmark against a running llama-server
 .venv\Scripts\python.exe scripts\run_evaluation.py --repeats 1
 ```
+
+---
+
+## Development Logs
+
+- [DAY_01_DEVELOPMENT_LOG.md](DAY_01_DEVELOPMENT_LOG.md) — Day 1 implementation, hardware audit, and `llama.cpp` migration.
+- [DAY_02_DEVELOPMENT_LOG.md](DAY_02_DEVELOPMENT_LOG.md) — Day 2 codebase walkthrough verification, live E2E & 6-page Streamlit `AppTest`, and P0–P3 bug fixes.

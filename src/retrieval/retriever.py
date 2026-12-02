@@ -229,7 +229,8 @@ class RetrieverAgent:
         if results:
             best_score = results[0].combined_score
             if best_score > 0:
-                min_relative = 0.35 * best_score
+                # Filter out weak off-topic chunks sharing only generic words ("days", "employees")
+                min_relative = 0.48 * best_score
                 results = [r for r in results if r.combined_score >= min_relative]
 
         logger.info("Retrieved %d evidence chunk(s) for query.", len(results[:limit]))

@@ -240,16 +240,22 @@ class LlamaCppClient:
                     str(exc),
                 )
                 if attempt < attempts:
-                    messages.append({"role": "assistant", "content": raw_content})
-                    messages.append(
+                    # Trim failed output preview and keep only the initial prompt pair + latest error hint
+                    # so repeated retries cannot overflow the model's context window (num_ctx).
+                    preview = raw_content[:250] + ("..." if len(raw_content) > 250 else "")
+                    retry_messages = [
+                        messages[0],
+                        messages[1],
+                        {"role": "assistant", "content": preview},
                         {
                             "role": "user",
                             "content": (
                                 f"Your previous output failed JSON schema validation: {exc}. "
-                                "Respond ONLY with valid JSON matching the requested schema."
+                                "Respond ONLY with concise, complete valid JSON matching the requested schema."
                             ),
-                        }
-                    )
+                        },
+                    ]
+                    messages = retry_messages
 
         raise LLMResponseError(
             f"Failed to obtain valid structured output for {schema.__name__} "

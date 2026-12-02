@@ -303,3 +303,55 @@ def test_unsupported_claims_force_unresolved_outcome() -> None:
     result = ResolutionEngine().resolve(synth.question, evidence, synth, report)
     assert result.status == "UNRESOLVED"
     assert "UNSUPPORTED" in result.reason_codes_summary
+
+
+def test_unrelated_top_authority_conflict_ignored_when_synthesizer_cites_topic() -> None:
+    """Off-topic conflicting passages must not block resolution when Critic omits claims."""
+    evidence = _leave_evidence() + [
+        RetrievedEvidence(
+            chunk_id="tr1_c0",
+            doc_id="tr1",
+            doc_name="Travel_Expense_Policy_Global.txt",
+            doc_type="policy",
+            version="v1",
+            authority_level="authoritative_policy",
+            applicability="All employees",
+            text="Daily meal allowance of up to $60 per day.",
+        ),
+        RetrievedEvidence(
+            chunk_id="tr2_c0",
+            doc_id="tr2",
+            doc_name="Travel_Reimbursement_Policy_Corp.txt",
+            doc_type="policy",
+            version="v1",
+            authority_level="authoritative_policy",
+            applicability="All employees",
+            text="Reimbursed up to $45 per day for meals.",
+        ),
+    ]
+    synth = SynthesizerOutput(
+        question="How many days of leave can employees carry forward?",
+        candidate_answer="Employees can carry forward 12 leave days into the next calendar year.",
+        claims=[
+            SynthesizedClaim(
+                claim_id="c1",
+                claim="Employees can carry forward 12 leave days.",
+                source_doc_names=["HR_Policy_Revision_v2.txt"],
+                evidence_chunk_ids=["hr_v2_chunk_0000"],
+            )
+        ],
+    )
+    report = VerificationReport(
+        question=synth.question,
+        candidate_answer=synth.candidate_answer,
+        claim_verifications=[],  # Simulates small local Critic returning empty claim_verifications
+        conflicts=detect_numerical_contradictions(evidence),
+        supersession_links=find_supersession_links(evidence),
+        conflicts_detected=True,
+        staleness_detected=True,
+    )
+
+    result = ResolutionEngine().resolve(synth.question, evidence, synth, report)
+    assert result.status == "RESOLVED"
+    assert result.primary_source_doc_name == "HR_Policy_Revision_v2.txt"
+    assert "12 leave days" in result.final_answer

@@ -110,6 +110,43 @@ def test_llama_client_retries_on_bad_json_and_succeeds() -> None:
     result = client.generate_structured("sys", "usr", SampleClaimOutput)
     assert result.answer == "12 days"
     assert mock_http.post.call_count == 2
+    retry_messages = mock_http.post.call_args_list[1].kwargs["json"]["messages"]
+    assert len(retry_messages) == 4
+
+
+def test_llama_client_caps_retry_history_for_long_invalid_output() -> None:
+    cfg = LLMConfig(model_name="openai/gpt-oss-20b", max_retries=2)
+    mock_http = MagicMock(spec=httpx.Client)
+    giant_invalid = '{"answer": "' + ("x" * 2000)
+    mock_http.post.side_effect = [
+        _mock_http_response(200, {"choices": [{"message": {"content": giant_invalid}}]}),
+        _mock_http_response(200, {"choices": [{"message": {"content": giant_invalid}}]}),
+        _mock_http_response(
+            200,
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "answer": "12 days",
+                                    "confidence": 0.9,
+                                    "conflicts_detected": False,
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        ),
+    ]
+    client = LlamaCppClient(config=cfg, http_client=mock_http)
+
+    result = client.generate_structured("sys", "usr", SampleClaimOutput)
+    assert result.answer == "12 days"
+    third_call_messages = mock_http.post.call_args_list[2].kwargs["json"]["messages"]
+    assert len(third_call_messages) == 4
+    assert len(third_call_messages[2]["content"]) <= 260
 
 
 def test_llama_client_raises_on_exhausted_retries() -> None:

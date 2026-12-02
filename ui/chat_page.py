@@ -70,7 +70,7 @@ def _render_response(resp: TruthGuardResponse) -> None:
             }
             for c in resp.verification_report.claim_verifications
         ]
-        st.dataframe(pd.DataFrame(claim_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(claim_rows), width="stretch", hide_index=True)
 
     # Stage 1: Retrieved Passages
     with st.expander(f"Retrieved Passages ({len(resp.evidence)})", expanded=False):
@@ -103,9 +103,9 @@ def render_ask_page(service: TruthGuardService) -> None:
 
     st.markdown("**Quick Demo Questions:**")
     q_col1, q_col2 = st.columns(2)
-    if q_col1.button("Demo 1 (Resolved): Leave Carry-Forward", use_container_width=True):
+    if q_col1.button("Demo 1 (Resolved): Leave Carry-Forward", width="stretch"):
         st.session_state["ask_question_input"] = "How many leave days can I carry forward?"
-    if q_col2.button("Demo 2 (Unresolved): Domestic Travel Meal Cap", use_container_width=True):
+    if q_col2.button("Demo 2 (Unresolved): Domestic Travel Meal Cap", width="stretch"):
         st.session_state["ask_question_input"] = (
             "What is the domestic business travel meal allowance?"
         )

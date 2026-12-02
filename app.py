@@ -45,7 +45,7 @@ def main() -> None:
         col1.metric("Documents", len(docs))
         col2.metric("Ledger Runs", stats.total_queries)
 
-        if st.button("Load Demo HR Dataset", use_container_width=True):
+        if st.button("Load Demo HR Dataset", width="stretch"):
             with st.spinner("Ingesting & indexing sample HR dataset..."):
                 loaded = service.load_sample_dataset()
             st.success(f"Loaded {len(loaded)} sample documents.")

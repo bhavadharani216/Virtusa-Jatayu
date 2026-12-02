@@ -45,7 +45,7 @@ def render_evidence_ledger_page(service: TruthGuardService) -> None:
         }
         for e in entries
     ]
-    st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(summary_rows), width="stretch", hide_index=True)
 
     st.divider()
     st.subheader("Inspect Ledger Record")
@@ -83,7 +83,7 @@ def render_evidence_ledger_page(service: TruthGuardService) -> None:
             }
             for c in entry.claims
         ]
-        st.dataframe(pd.DataFrame(claim_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(claim_rows), width="stretch", hide_index=True)
     else:
         st.caption("No claims recorded for this entry.")
 
@@ -102,7 +102,7 @@ def render_evidence_ledger_page(service: TruthGuardService) -> None:
             }
             for d in decision_items
         ]
-        st.dataframe(pd.DataFrame(dec_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(dec_rows), width="stretch", hide_index=True)
 
     col_dl, col_del = st.columns([3, 1])
     with col_dl:

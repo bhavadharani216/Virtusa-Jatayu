@@ -77,7 +77,7 @@ def render_conflict_visualization_page(service: TruthGuardService) -> None:
             for s in all_sources
         ]
         comp_df = pd.DataFrame(comp_rows)
-        st.dataframe(comp_df, use_container_width=True, hide_index=True)
+        st.dataframe(comp_df, width="stretch", hide_index=True)
 
         # Visual summary chart of decisions by reason code
         counts_df = (
@@ -98,7 +98,7 @@ def render_conflict_visualization_page(service: TruthGuardService) -> None:
             },
         )
         fig.update_layout(height=320, yaxis=dict(dtick=1), margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     st.divider()
     col_sup, col_unres = st.columns(2)

@@ -28,7 +28,7 @@ class LLMConfig(BaseModel):
         validate_default=True,
     )
     timeout_seconds: float = Field(
-        default_factory=lambda: float(os.getenv("TRUTHGUARD_LLM_TIMEOUT", "120")),
+        default_factory=lambda: float(os.getenv("TRUTHGUARD_LLM_TIMEOUT", "180")),
         gt=0,
     )
     temperature: float = Field(

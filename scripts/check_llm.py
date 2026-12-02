@@ -46,6 +46,12 @@ def main() -> int:
     print(f"llama.cpp reachable      : {info['reachable']}")
     print(f"Loaded server model(s)   : {info['installed_models']}")
     print(f"Model ready              : {info['model_available']}")
+    print(f"Exact model name match   : {info.get('exact_model_match', False)}")
+    if not info.get("exact_model_match", False) and info.get("model_available"):
+        print(
+            "[INFO] Loaded server model ID differs from configured target "
+            f"'{settings.llm.model_name}' (expected when running the local test GGUF)."
+        )
 
     if not info["model_available"]:
         print("\n[MISSING MODEL] No model is currently loaded in llama-server.")

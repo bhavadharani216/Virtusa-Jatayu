@@ -51,7 +51,7 @@ class _LLMCriticSchema(BaseModel):
     staleness_findings: list[StalenessFinding] = Field(default_factory=list)
     recommended_unresolved: bool = False
     missing_evidence: list[str] = Field(default_factory=list)
-    adversarial_critique: str = ""
+    adversarial_critique: str = Field(default="", max_length=400)
 
 
 class CriticAgent:

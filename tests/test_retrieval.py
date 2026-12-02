@@ -177,3 +177,28 @@ def test_retriever_agent_rejects_empty_query(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError):
         retriever.retrieve("   ")
+
+
+def test_retriever_filters_low_scoring_off_topic_chunks(tmp_path: Path) -> None:
+    settings = _make_test_settings(tmp_path)
+    sample_paths = create_sample_documents(output_dir=settings.sample_docs_dir)
+    pipeline = IngestionPipeline(settings=settings)
+    for path in sample_paths:
+        pipeline.ingest_file(path)
+
+    retriever = RetrieverAgent(
+        settings=settings,
+        repository=pipeline.repository,
+        embedder=DeterministicTopicEmbedder(),
+    )
+    retriever.rebuild_index_from_repository()
+
+    evidence = retriever.retrieve("How many days of leave can employees carry forward?", top_k=6)
+    doc_names = {item.doc_name for item in evidence}
+    assert {
+        "HR_Policy_v1.txt",
+        "HR_FAQ.txt",
+        "HR_Policy_Revision_v2.txt",
+    }.issubset(doc_names)
+    assert "Travel_Expense_Policy_Global.txt" not in doc_names
+    assert "Travel_Reimbursement_Policy_Corp.txt" not in doc_names

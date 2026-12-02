@@ -68,7 +68,7 @@ def render_dashboard_page(service: TruthGuardService) -> None:
                 color_discrete_map={"RESOLVED": "#2e7d32", "UNRESOLVED": "#d32f2f"},
             )
             fig.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
     with col_right:
         st.subheader("Evidence Reason Codes")
@@ -89,7 +89,7 @@ def render_dashboard_page(service: TruthGuardService) -> None:
                 color="Reason Code",
             )
             fig_rc.update_layout(height=320, showlegend=False, margin=dict(l=10, r=10, t=40, b=10))
-            st.plotly_chart(fig_rc, use_container_width=True)
+            st.plotly_chart(fig_rc, width="stretch")
 
     st.divider()
     st.subheader("Recent Questions")
@@ -107,4 +107,4 @@ def render_dashboard_page(service: TruthGuardService) -> None:
             }
             for entry in recent_entries
         ]
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)

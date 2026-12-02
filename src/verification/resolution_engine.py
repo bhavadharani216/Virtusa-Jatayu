@@ -280,6 +280,12 @@ class ResolutionEngine:
             cited_in_claims.update(cv.supporting_doc_names)
             cited_in_claims.update(cv.contradicting_doc_names)
 
+        # Fallback to Synthesizer claims if Critic omitted claim_verifications so unrelated chunks
+        # in top-k cannot falsely create an equal-authority conflict.
+        if not cited_in_claims:
+            for sc in synthesizer_output.claims:
+                cited_in_claims.update(sc.source_doc_names)
+
         if cited_in_claims:
             relevant_top_docs = [
                 d for d in top_authority_docs if d.doc_name in cited_in_claims

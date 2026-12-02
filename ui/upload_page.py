@@ -104,7 +104,7 @@ def render_document_management_page(service: TruthGuardService) -> None:
         }
         for d in docs
     ]
-    st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
 
     st.divider()
     st.subheader("Inspect Extracted Text & Edit Version / Metadata")
