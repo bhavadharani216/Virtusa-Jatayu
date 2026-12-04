@@ -119,11 +119,19 @@ class TruthGuardService:
         self.retriever.remove_document(doc_id)
         return self.repository.delete_document(doc_id)
 
+    def clear_all_documents(self) -> int:
+        """Clear all indexed documents from SQLite, ChromaDB, and BM25 (preserves ledger)."""
+        deleted_count = self.repository.clear_documents()
+        self.retriever.rebuild_index_from_repository()
+        logger.info("Cleared %d document(s) from corpus and retrieval indexes.", deleted_count)
+        return deleted_count
+
     def ask(
         self,
         question: str,
         top_k: int | None = None,
         user_applicability: str | None = None,
+        doc_ids: list[str] | None = None,
     ) -> TruthGuardResponse:
         """Execute the full TruthGuard pipeline and record the decision in the ledger."""
         cleaned_question = question.strip()
@@ -132,8 +140,8 @@ class TruthGuardService:
 
         start = time.perf_counter()
 
-        # Agent 1: Retriever
-        evidence = self.retriever.retrieve(cleaned_question, top_k=top_k)
+        # Agent 1: Retriever (optionally scoped to selected doc_ids)
+        evidence = self.retriever.retrieve(cleaned_question, top_k=top_k, doc_ids=doc_ids)
 
         # Agent 2: Synthesizer
         synthesizer_output = self.synthesizer.synthesize(cleaned_question, evidence)

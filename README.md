@@ -44,6 +44,8 @@ python -m venv .venv
 copy .env.example .env
 ```
 
+> **Model Switching Profiles:** Keep `openai/gpt-oss-20b` as the primary configured target ([`.env.gpt-oss-20b.example`](.env.gpt-oss-20b.example)), or switch temporarily on low-RAM laptops using [`.env.local-qwen.example`](.env.local-qwen.example) (`TRUTHGUARD_LLM_PROFILE=local_test`). See full steps in [docs/model_switching.md](docs/model_switching.md).
+
 ### 2. Install `llama.cpp` & Model Outside Source Code (`E:\PROJECTS\`)
 - `llama.cpp` Windows x64 binaries (`b12858`): `E:\PROJECTS\Tools\llama.cpp\llama-server.exe`
 - Target `gpt-oss-20b` GGUF folder: `E:\PROJECTS\Models\GPT-OSS-20B\` (place `gpt-oss-20b-mxfp4.gguf` from `ggml-org/gpt-oss-20b-GGUF` here on a 16–32 GB host)
@@ -76,7 +78,7 @@ Open `http://localhost:8501`, click **Load Demo HR Dataset** in the sidebar, and
 
 ### 5. Run Automated Tests & Evaluation
 ```powershell
-# Run all 54 unit, UI smoke, and 12-scenario end-to-end tests (mocked LLM)
+# Run all 66 unit, UI smoke, and end-to-end tests (mocked LLM)
 .venv\Scripts\python.exe -m pytest tests\ -v
 
 # Run evaluation benchmark against a running llama-server

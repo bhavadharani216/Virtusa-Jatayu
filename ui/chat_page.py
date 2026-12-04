@@ -101,6 +101,24 @@ def render_ask_page(service: TruthGuardService) -> None:
             "or click **Load Demo HR Dataset** in the sidebar."
         )
 
+    doc_label_to_id = {
+        f"{d.doc_name} ({d.version or d.doc_type}) [{d.doc_id}]": d.doc_id for d in docs
+    }
+    doc_labels = list(doc_label_to_id.keys())
+    selected_doc_ids: list[str] | None = None
+    if docs:
+        selected_labels = st.multiselect(
+            "Document Scope (Optional Isolation Filter)",
+            options=doc_labels,
+            default=doc_labels,
+            help="Search across all indexed documents or limit retrieval to specific files (e.g. TC02 only).",
+        )
+        # Preserve full-corpus behavior in headless test doubles where multiselect returns None
+        if selected_labels is not None:
+            selected_doc_ids = [doc_label_to_id[lbl] for lbl in selected_labels]
+            if not selected_doc_ids:
+                st.warning("Select at least one document in Document Scope to verify answers.")
+
     st.markdown("**Quick Demo Questions:**")
     q_col1, q_col2 = st.columns(2)
     if q_col1.button("Demo 1 (Resolved): Leave Carry-Forward", width="stretch"):
@@ -120,12 +138,14 @@ def render_ask_page(service: TruthGuardService) -> None:
         placeholder="Leave blank unless testing role-specific applicability",
     )
 
-    if st.button("Verify & Answer", type="primary", disabled=not question.strip()):
+    no_scope_selected = bool(docs) and selected_doc_ids is not None and len(selected_doc_ids) == 0
+    if st.button("Verify & Answer", type="primary", disabled=not question.strip() or no_scope_selected):
         try:
             with st.spinner("Running Retriever -> Synthesizer -> Critic -> Resolution Engine..."):
                 response = service.ask(
                     question=question,
                     user_applicability=user_applicability.strip() or None,
+                    doc_ids=selected_doc_ids,
                 )
             st.session_state["latest_response"] = response
         except LLMError as exc:

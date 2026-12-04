@@ -24,7 +24,9 @@ class HealthCheckReply(BaseModel):
 
 def main() -> int:
     settings = get_settings()
-    print(f"Configured model         : {settings.llm.model_name}")
+    print(f"Primary target model     : {settings.llm.primary_model}")
+    print(f"Active profile           : {settings.llm.profile}")
+    print(f"Configured active model  : {settings.llm.model_name}")
     print(f"Configured llama.cpp URL : {settings.llm.base_url}")
     print(f"Timeout (seconds)        : {settings.llm.timeout_seconds}")
 
@@ -35,8 +37,8 @@ def main() -> int:
     except LLMConnectionError as exc:
         print(f"\n[OFFLINE] {exc}")
         print(
-            "Next step: Start llama-server.exe with a GGUF model on port 8080 "
-            "(see README.md for the exact PowerShell command)."
+            "Next step: Start llama-server.exe locally (Qwen test) or forward port 8080 "
+            "from a compatible GPT-OSS 20B host (see docs/model_switching.md)."
         )
         return 1
     except LLMError as exc:
@@ -47,10 +49,10 @@ def main() -> int:
     print(f"Loaded server model(s)   : {info['installed_models']}")
     print(f"Model ready              : {info['model_available']}")
     print(f"Exact model name match   : {info.get('exact_model_match', False)}")
-    if not info.get("exact_model_match", False) and info.get("model_available"):
+    if not info.get("is_primary_configured", True) or not info.get("exact_model_match", False):
         print(
-            "[INFO] Loaded server model ID differs from configured target "
-            f"'{settings.llm.model_name}' (expected when running the local test GGUF)."
+            f"[INFO] Server reports {info['installed_models']} while primary project target "
+            f"is '{settings.llm.primary_model}' (temporary local testing mode active)."
         )
 
     if not info["model_available"]:

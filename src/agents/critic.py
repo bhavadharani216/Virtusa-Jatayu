@@ -117,6 +117,111 @@ class CriticAgent:
         return cleaned
 
     @staticmethod
+    def _backfill_missing_claim_verifications(
+        verified_claims: list[ClaimVerification],
+        synthesizer_output: SynthesizerOutput,
+        evidence: list[RetrievedEvidence],
+        conflicts: list[DetectedConflict],
+        supersession_links: list[SupersessionLink],
+    ) -> list[ClaimVerification]:
+        """Ensure claims from Synthesizer are audited even if a small LLM returns an empty list."""
+        existing_ids = {c.claim_id for c in verified_claims}
+        if len(existing_ids) >= len(synthesizer_output.claims):
+            return verified_claims
+
+        authority_rank = {
+            "authoritative_policy": 4,
+            "memo_guidance": 3,
+            "informational_faq": 2,
+            "unknown": 1,
+            "draft": 0,
+        }
+        valid_chunks = {item.chunk_id for item in evidence}
+        chunk_to_doc = {item.chunk_id: item.doc_name for item in evidence}
+        doc_by_name = {item.doc_name: item for item in evidence}
+        doc_by_id = {item.doc_id: item for item in evidence}
+        superseded_ids = {link.superseded_doc_id for link in supersession_links}
+
+        result = list(verified_claims)
+        for synth_claim in synthesizer_output.claims:
+            if synth_claim.claim_id in existing_ids:
+                continue
+
+            sup_chunks = [cid for cid in synth_claim.evidence_chunk_ids if cid in valid_chunks]
+            sup_docs = [name for name in synth_claim.source_doc_names if name in doc_by_name]
+            for cid in sup_chunks:
+                doc_name = chunk_to_doc[cid]
+                if doc_name not in sup_docs:
+                    sup_docs.append(doc_name)
+
+            active_sup_docs = [
+                name for name in sup_docs if doc_by_name[name].doc_id not in superseded_ids
+            ]
+            active_sup_ids = {doc_by_name[name].doc_id for name in active_sup_docs}
+
+            active_peer_conflicts: list[str] = []
+            resolved_conflicts: list[str] = []
+            for cf in conflicts:
+                peer_id = None
+                if cf.doc_a_id in active_sup_ids:
+                    peer_id = cf.doc_b_id
+                    sup_rank = authority_rank.get(doc_by_id[cf.doc_a_id].authority_level, 1)
+                elif cf.doc_b_id in active_sup_ids:
+                    peer_id = cf.doc_a_id
+                    sup_rank = authority_rank.get(doc_by_id[cf.doc_b_id].authority_level, 1)
+                else:
+                    continue
+
+                peer_doc = doc_by_id.get(peer_id)
+                if not peer_doc:
+                    continue
+                peer_rank = authority_rank.get(peer_doc.authority_level, 1)
+                if peer_id in superseded_ids or peer_rank < sup_rank:
+                    if peer_doc.doc_name not in resolved_conflicts:
+                        resolved_conflicts.append(peer_doc.doc_name)
+                else:
+                    if peer_doc.doc_name not in active_peer_conflicts:
+                        active_peer_conflicts.append(peer_doc.doc_name)
+
+            if not active_sup_docs:
+                status: ClaimStatus = "UNSUPPORTED"
+                reasoning = "No active, non-superseded retrieved document supports this claim."
+                con_docs = []
+            elif active_peer_conflicts:
+                status = "CONTRADICTED"
+                reasoning = (
+                    "Claim conflicts with active equal/higher-authority source(s): "
+                    f"{', '.join(active_peer_conflicts)}."
+                )
+                con_docs = active_peer_conflicts + resolved_conflicts
+            else:
+                status = "SUPPORTED"
+                reasoning = (
+                    f"Verified against active retrieved source(s): {', '.join(active_sup_docs)}."
+                    + (
+                        f" Conflicting superseded/lower-authority source(s): {', '.join(resolved_conflicts)}."
+                        if resolved_conflicts
+                        else ""
+                    )
+                )
+                con_docs = resolved_conflicts
+
+            result.append(
+                ClaimVerification(
+                    claim_id=synth_claim.claim_id,
+                    claim=synth_claim.claim,
+                    status=status,
+                    supporting_doc_names=active_sup_docs,
+                    contradicting_doc_names=con_docs,
+                    supporting_chunk_ids=sup_chunks if active_sup_docs else [],
+                    contradicting_chunk_ids=[],
+                    reasoning=reasoning,
+                )
+            )
+
+        return result
+
+    @staticmethod
     def _merge_conflicts(
         deterministic_conflicts: list[DetectedConflict],
         llm_conflicts: list[_LLMConflictItem],
@@ -259,6 +364,13 @@ class CriticAgent:
         all_conflicts = self._merge_conflicts(num_conflicts, llm_report.conflicts, evidence)
         all_staleness = self._merge_staleness(
             llm_report.staleness_findings, supersession_links, evidence
+        )
+        verified_claims = self._backfill_missing_claim_verifications(
+            verified_claims=verified_claims,
+            synthesizer_output=synthesizer_output,
+            evidence=evidence,
+            conflicts=all_conflicts,
+            supersession_links=supersession_links,
         )
 
         unsupported_detected = any(

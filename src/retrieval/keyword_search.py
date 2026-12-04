@@ -89,18 +89,42 @@ class BM25KeywordSearch:
         ]
         self._bm25 = BM25Okapi(tokenized_corpus)
 
-    def search(self, query: str, top_k: int = 6) -> list[KeywordMatch]:
-        """Return top-k chunks matching the query keywords with positive BM25 scores."""
-        if not self._bm25 or not self._chunks:
+    def search(
+        self,
+        query: str,
+        top_k: int = 6,
+        doc_ids: list[str] | None = None,
+    ) -> list[KeywordMatch]:
+        """Return top-k chunks matching query keywords, optionally scoped to `doc_ids`."""
+        if not self._chunks:
+            return []
+
+        if doc_ids is not None:
+            allowed = set(doc_ids)
+            if not allowed:
+                return []
+            scoped_chunks = [c for c in self._chunks if c.doc_id in allowed]
+            if not scoped_chunks:
+                return []
+            scoped_tokens = [
+                tokenize(f"{chunk.metadata.get('doc_name', '')} {chunk.text}")
+                for chunk in scoped_chunks
+            ]
+            bm25_index = BM25Okapi(scoped_tokens)
+        else:
+            scoped_chunks = self._chunks
+            bm25_index = self._bm25
+
+        if not bm25_index:
             return []
 
         query_tokens = tokenize(query)
         if not query_tokens:
             return []
 
-        raw_scores = self._bm25.get_scores(query_tokens)
+        raw_scores = bm25_index.get_scores(query_tokens)
         scored_indices = sorted(
-            range(len(self._chunks)),
+            range(len(scoped_chunks)),
             key=lambda idx: float(raw_scores[idx]),
             reverse=True,
         )
@@ -109,5 +133,5 @@ class BM25KeywordSearch:
         for idx in scored_indices[:top_k]:
             score = float(raw_scores[idx])
             if score > 0.0:
-                matches.append(KeywordMatch(chunk=self._chunks[idx], score=score))
+                matches.append(KeywordMatch(chunk=scoped_chunks[idx], score=score))
         return matches

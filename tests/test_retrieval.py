@@ -202,3 +202,60 @@ def test_retriever_filters_low_scoring_off_topic_chunks(tmp_path: Path) -> None:
     }.issubset(doc_names)
     assert "Travel_Expense_Policy_Global.txt" not in doc_names
     assert "Travel_Reimbursement_Policy_Corp.txt" not in doc_names
+
+
+def test_retriever_returns_empty_for_weak_unrelated_evidence(tmp_path: Path) -> None:
+    class WeakNoiseEmbedder:
+        def embed_texts(self, texts: list[str]) -> list[list[float]]:
+            return [[1.0, 0.0] for _ in texts]
+
+        def embed_query(self, query: str) -> list[float]:
+            # Cosine similarity ~0.35 (mirrors TC01 leave vs meal allowance query without keyword hits)
+            return [0.35, math.sqrt(1.0 - 0.35 * 0.35)]
+
+    settings = _make_test_settings(tmp_path)
+    pipeline = IngestionPipeline(settings=settings)
+    res = pipeline.ingest_bytes(
+        "Leave_Policy.txt",
+        b"Employees can carry forward 12 unused annual leave days.",
+    )
+    retriever = RetrieverAgent(
+        settings=settings,
+        repository=pipeline.repository,
+        embedder=WeakNoiseEmbedder(),
+    )
+    retriever.index_chunks(res.chunks)
+
+    evidence = retriever.retrieve("What is the approved daily meal allowance?")
+    assert evidence == []
+
+
+def test_retriever_doc_ids_filters_semantic_and_bm25_consistently(tmp_path: Path) -> None:
+    settings = _make_test_settings(tmp_path)
+    pipeline = IngestionPipeline(settings=settings)
+    d_leave = pipeline.ingest_bytes(
+        "Policy_Leave.txt",
+        b"Employees can carry forward 12 leave days.",
+    )
+    d_trv_a = pipeline.ingest_bytes(
+        "Travel_A.txt",
+        b"Domestic business travel meal allowance is up to $60 per day.",
+    )
+    d_trv_b = pipeline.ingest_bytes(
+        "Travel_B.txt",
+        b"Domestic business travel meal reimbursement is up to $45 per day.",
+    )
+
+    retriever = RetrieverAgent(
+        settings=settings,
+        repository=pipeline.repository,
+        embedder=DeterministicTopicEmbedder(),
+    )
+    retriever.rebuild_index_from_repository()
+
+    scoped = retriever.retrieve(
+        "What is the domestic travel meal allowance?",
+        doc_ids=[d_trv_a.metadata.doc_id, d_trv_b.metadata.doc_id],
+    )
+    assert {e.doc_name for e in scoped} == {"Travel_A.txt", "Travel_B.txt"}
+    assert retriever.retrieve("leave days", doc_ids=[]) == []

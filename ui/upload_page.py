@@ -106,6 +106,24 @@ def render_document_management_page(service: TruthGuardService) -> None:
     ]
     st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
 
+    with st.expander("Danger Zone: Reset Indexed Corpus", expanded=False):
+        st.caption(
+            "Use this only when isolating a new test suite (e.g. clearing TC01 files before uploading TC02). "
+            "Evidence Ledger audit history is preserved."
+        )
+        confirm_clear = st.checkbox(
+            "I confirm deleting all indexed documents and vectors from the corpus.",
+            key="confirm_clear_corpus",
+        )
+        if st.button(
+            "Clear All Indexed Documents",
+            disabled=not confirm_clear,
+            key="clear_corpus_btn",
+        ):
+            cleared = service.clear_all_documents()
+            st.warning(f"Cleared {cleared} document(s) from corpus and retrieval indexes.")
+            st.rerun()
+
     st.divider()
     st.subheader("Inspect Extracted Text & Edit Version / Metadata")
     doc_options = {f"{d.doc_name} ({d.doc_id})": d for d in docs}

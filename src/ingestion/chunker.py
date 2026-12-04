@@ -83,6 +83,16 @@ def chunk_text(
             break
 
         next_start = max(end - chunk_overlap, start + 1)
+        # Snap overlap start to a whole-word boundary so chunks never begin mid-word (e.g. "orward")
+        if next_start < text_len and not cleaned[next_start].isspace() and not cleaned[next_start - 1].isspace():
+            word_start = next_start
+            while word_start > start and not cleaned[word_start - 1].isspace():
+                word_start -= 1
+            if word_start > start and (end - word_start) <= chunk_overlap + 40:
+                next_start = word_start
+            else:
+                while next_start < end and not cleaned[next_start].isspace():
+                    next_start += 1
         # Advance past leading whitespace for the next chunk
         while next_start < text_len and cleaned[next_start].isspace():
             next_start += 1

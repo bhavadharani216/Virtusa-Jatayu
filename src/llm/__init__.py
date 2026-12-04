@@ -10,7 +10,9 @@ from src.llm.llama_client import (
 )
 from src.llm.model_config import (
     DEFAULT_LLAMA_SERVER_URL,
+    DEFAULT_LOCAL_TEST_MODEL,
     DEFAULT_PRIMARY_MODEL,
+    MODEL_PROFILES,
     LLMConfig,
     get_llm_config,
 )
@@ -18,7 +20,9 @@ from src.llm.output_parser import StructuredOutputError, parse_structured_respon
 
 __all__ = [
     "DEFAULT_LLAMA_SERVER_URL",
+    "DEFAULT_LOCAL_TEST_MODEL",
     "DEFAULT_PRIMARY_MODEL",
+    "MODEL_PROFILES",
     "LLMConfig",
     "get_llm_config",
     "LLMConnectionError",

@@ -145,24 +145,39 @@ class RetrieverAgent:
             retrieval_method=method,
         )
 
-    def retrieve(self, query: str, top_k: int | None = None) -> list[RetrievedEvidence]:
-        """Retrieve relevant passages using combined semantic + BM25 scoring."""
+    def retrieve(
+        self,
+        query: str,
+        top_k: int | None = None,
+        doc_ids: list[str] | None = None,
+    ) -> list[RetrievedEvidence]:
+        """Retrieve relevant passages using hybrid semantic + BM25 scoring with relevance gating."""
         cleaned_query = query.strip()
         if not cleaned_query:
             raise ValueError("Search query cannot be empty.")
 
+        if doc_ids is not None and len(doc_ids) == 0:
+            return []
+
         limit = top_k or self.settings.retrieval_top_k
         candidate_k = max(limit * 2, 10)
 
-        # 1. Semantic search via ChromaDB
+        # 1. Semantic search via ChromaDB (optionally scoped to doc_ids)
         query_vector = self.embedder.embed_query(cleaned_query)
-        vector_matches = self.vector_store.query(query_vector, top_k=candidate_k)
+        vector_matches = self.vector_store.query(
+            query_vector, top_k=candidate_k, doc_ids=doc_ids
+        )
 
-        # 2. Keyword search via BM25 (ensure BM25 stays synced with SQLite)
+        # 2. Keyword search via BM25 (keep BM25 synced with SQLite and same doc_ids scope)
         self.refresh_keyword_index()
-        keyword_matches = self._bm25.search(cleaned_query, top_k=candidate_k)
+        keyword_matches = self._bm25.search(
+            cleaned_query, top_k=candidate_k, doc_ids=doc_ids
+        )
 
+        # Require a non-trivial denominator so tiny boilerplate overlaps (e.g. raw BM25=0.38 on "policy")
+        # do not normalize up to 1.0 and mimic a strong domain keyword match.
         max_bm25 = max((m.score for m in keyword_matches), default=0.0)
+        bm25_denom = max(max_bm25, self.settings.min_bm25_raw_score)
 
         merged: dict[str, dict] = {}
         for vm in vector_matches:
@@ -172,15 +187,17 @@ class RetrieverAgent:
                 "meta": vm.metadata,
                 "sem": vm.score,
                 "kw": 0.0,
+                "raw_kw": 0.0,
                 "has_sem": True,
                 "has_kw": False,
             }
 
         for km in keyword_matches:
-            norm_kw = (km.score / max_bm25) if max_bm25 > 0 else 0.0
+            norm_kw = (km.score / bm25_denom) if max_bm25 > 0 else 0.0
             cid = km.chunk.chunk_id
             if cid in merged:
                 merged[cid]["kw"] = norm_kw
+                merged[cid]["raw_kw"] = km.score
                 merged[cid]["has_kw"] = True
             else:
                 merged[cid] = {
@@ -189,21 +206,30 @@ class RetrieverAgent:
                     "meta": km.chunk.metadata,
                     "sem": 0.0,
                     "kw": norm_kw,
+                    "raw_kw": km.score,
                     "has_sem": False,
                     "has_kw": True,
                 }
 
         w_sem = self.settings.semantic_weight
         w_kw = self.settings.keyword_weight
+        min_sem = self.settings.min_semantic_relevance
+        min_comb = self.settings.min_combined_relevance
+        min_raw_bm25 = self.settings.min_bm25_raw_score
         doc_cache: dict[str, DocumentMetadata | None] = {}
 
         results: list[RetrievedEvidence] = []
         for chunk_id, entry in merged.items():
-            # Skip clearly off-topic chunks when small corpora return every document for top_k
-            if not entry["has_kw"] and entry["sem"] < 0.15:
+            combined = w_sem * entry["sem"] + w_kw * entry["kw"]
+            # Two-signal relevance safeguard:
+            # 1) Strong domain keyword hits (raw BM25 >= 1.0) pass when combined meets floor, OR
+            # 2) Semantic-only / weak-BM25 hits must exceed validated semantic & combined floors
+            #    so off-topic corpora (e.g. HR leave queried for meal allowance) yield Insufficient Evidence.
+            has_strong_kw = entry["raw_kw"] >= min_raw_bm25
+            has_strong_sem = entry["sem"] >= min_sem
+            if not (has_strong_kw or has_strong_sem) or combined < min_comb:
                 continue
 
-            combined = w_sem * entry["sem"] + w_kw * entry["kw"]
             if entry["has_sem"] and entry["has_kw"]:
                 method: Literal["hybrid", "semantic", "keyword"] = "hybrid"
             elif entry["has_sem"]:

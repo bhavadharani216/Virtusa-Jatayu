@@ -118,7 +118,10 @@ class LlamaCppClient:
         return {
             "reachable": True,
             "base_url": self.config.base_url,
+            "profile": self.config.profile,
+            "primary_model": self.config.primary_model,
             "configured_model": self.config.model_name,
+            "is_primary_configured": self.config.is_primary_configured,
             "model_available": exact_match or bool(loaded_models),
             "exact_model_match": exact_match,
             "installed_models": loaded_models,

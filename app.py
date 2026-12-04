@@ -54,13 +54,23 @@ def main() -> None:
         st.divider()
         st.subheader("LLM Runtime Status (llama.cpp)")
         status = check_llm_status(service)
-        st.caption(f"Configured Model: `{status['configured_model']}`")
+        primary_target = status.get("primary_model") or service.settings.llm.primary_model
+        active_profile = status.get("profile") or service.settings.llm.profile
+        endpoint_url = status.get("base_url") or service.settings.llm.base_url
+        st.caption(
+            f"Primary Target: `{primary_target}`  \n"
+            f"Active Config (`{active_profile}`): `{status['configured_model']}`  \n"
+            f"Endpoint: `{endpoint_url}`"
+        )
         loaded = status.get("installed_models") or []
         if status.get("reachable") and status.get("model_available"):
-            if status.get("exact_model_match"):
-                st.success("llama.cpp Online & Target Model Ready")
+            if status.get("exact_model_match") and status.get("is_primary_configured", True):
+                st.success("llama.cpp Online & Primary Target (GPT-OSS 20B) Ready")
             else:
-                st.success(f"llama.cpp Online (Loaded: `{', '.join(loaded)}`)")
+                st.info(
+                    f"llama.cpp Online (Temporary/Test Model Loaded: `{', '.join(loaded)}`). "
+                    f"Primary target remains `{primary_target}`."
+                )
         elif status.get("reachable"):
             st.warning("llama.cpp Online, but no model is loaded yet.")
         else:

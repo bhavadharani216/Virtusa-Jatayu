@@ -163,3 +163,33 @@ def test_create_sample_documents_and_ingest_all(tmp_path: Path) -> None:
     assert by_name["HR_Policy_Revision_v2.txt"].version == "v2"
     assert by_name["HR_Policy_Revision_v2.txt"].publication_date == "2025-03-01"
     assert any("HR Policy v1" in s for s in by_name["HR_Policy_Revision_v2.txt"].supersedes)
+
+
+def test_chunk_text_snaps_overlap_to_word_boundary_and_parses_verbose_version_date() -> None:
+    v2_text = (
+        "Title: Employee Leave Carry Forward Policy – Revision 2\n"
+        "Document ID: HR-POL-002\n"
+        "Document Type: Official Policy Revision\n"
+        "Version: Version 2\n"
+        "Publication Date: 01 March 2025\n"
+        "Effective Date: 15 April 2025\n"
+        "Issued By: Human Resources Department\n"
+        "Applies To: All employees\n"
+        "Supersedes: HR-POL-001 – Version 1\n"
+        "Policy Details:\n"
+        "Employees are permitted to carry forward a maximum of 12 unused annual leave days to the next calendar year.\n"
+        "Any unused leave exceeding 12 days will expire at the end of the calendar year.\n"
+        "This revision explicitly supersedes Version 1 of the Employee Leave Carry Forward Policy.\n"
+        "All other provisions of the previous policy remain unchanged."
+    )
+    meta = extract_metadata_heuristics(doc_name="Leave_Revision.pdf", text=v2_text)
+    assert meta.version == "v2"
+    assert meta.publication_date == "2025-03-01"
+    assert meta.effective_date == "2025-04-15"
+    assert "HR-POL-001 – Version 1" in meta.supersedes
+
+    chunks = chunk_text(v2_text, doc_id=meta.doc_id, chunk_size=500, chunk_overlap=75)
+    assert len(chunks) == 2
+    # Second chunk must begin on a whole word (never mid-word like "orward")
+    assert not chunks[1].text.startswith("orward")
+    assert chunks[1].char_start == 0 or v2_text[chunks[1].char_start - 1].isspace()

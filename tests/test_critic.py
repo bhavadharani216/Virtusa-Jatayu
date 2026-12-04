@@ -213,3 +213,91 @@ def test_critic_handles_insufficient_evidence_without_llm_call() -> None:
     assert report.recommended_unresolved is True
     assert report.missing_evidence == ["No documents cover sabbatical leave."]
     mock_client.generate_structured.assert_not_called()
+
+
+def test_find_supersession_links_matches_doc_id_and_verbose_version() -> None:
+    evidence = [
+        RetrievedEvidence(
+            chunk_id="pol1_c0",
+            doc_id="pol1",
+            doc_name="Policy_Base.pdf",
+            doc_type="policy",
+            version="V1",
+            authority_level="authoritative_policy",
+            text=(
+                "Title: Employee Leave Carry Forward Policy\n"
+                "Document ID: HR-POL-001\n"
+                "Version: Version 1\n"
+                "Employees are permitted to carry forward a maximum of 10 unused annual leave days."
+            ),
+        ),
+        RetrievedEvidence(
+            chunk_id="pol2_c0",
+            doc_id="pol2",
+            doc_name="Policy_Rev.pdf",
+            doc_type="policy_revision",
+            version="V2",
+            authority_level="authoritative_policy",
+            supersedes=[
+                "HR-POL-001 – Version 1",
+                "Version 1 of the Employee Leave Carry Forward Policy",
+            ],
+            text=(
+                "Title: Employee Leave Carry Forward Policy – Revision 2\n"
+                "Document ID: HR-POL-002\n"
+                "Version: Version 2\n"
+                "Employees are permitted to carry forward a maximum of 12 unused annual leave days."
+            ),
+        ),
+    ]
+
+    links = find_supersession_links(evidence)
+    assert len(links) == 1
+    assert links[0].superseding_doc_name == "Policy_Rev.pdf"
+    assert links[0].superseded_doc_name == "Policy_Base.pdf"
+
+
+def test_critic_backfills_omitted_claims_for_supersession_and_active_conflict() -> None:
+    cfg = LLMConfig(model_name="openai/gpt-oss-20b")
+    mock_http = MagicMock(spec=httpx.Client)
+    mock_http.post.return_value = httpx.Response(
+        status_code=200,
+        json={
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "claim_verifications": [],
+                                "conflicts": [],
+                                "staleness_findings": [],
+                                "recommended_unresolved": False,
+                                "missing_evidence": [],
+                                "adversarial_critique": "Revision v2 supersedes Policy v1.",
+                            }
+                        )
+                    }
+                }
+            ]
+        },
+        request=httpx.Request("POST", "http://127.0.0.1:8080/v1/chat/completions"),
+    )
+    critic = CriticAgent(llm_client=LlamaCppClient(config=cfg, http_client=mock_http))
+    synth = SynthesizerOutput(
+        question="How many leave days can I carry forward?",
+        candidate_answer="Employees can carry forward 12 leave days.",
+        claims=[
+            SynthesizedClaim(
+                claim_id="c1",
+                claim="Employees can carry forward 12 leave days.",
+                source_doc_names=["HR_Policy_Revision_v2.txt"],
+                evidence_chunk_ids=["hr_v2_chunk_0000"],
+            )
+        ],
+    )
+
+    report = critic.verify(synth.question, synth, _leave_evidence())
+    assert len(report.claim_verifications) == 1
+    assert report.claim_verifications[0].status == "SUPPORTED"
+    assert report.claim_verifications[0].supporting_doc_names == ["HR_Policy_Revision_v2.txt"]
+    assert "HR_Policy_v1.txt" in report.claim_verifications[0].contradicting_doc_names

@@ -78,18 +78,35 @@ class ChromaVectorStore:
         self,
         query_embedding: list[float],
         top_k: int = 6,
+        doc_ids: list[str] | None = None,
     ) -> list[VectorMatch]:
-        """Search ChromaDB for the top-k semantically closest chunks."""
+        """Search ChromaDB for the top-k semantically closest chunks, optionally scoped to `doc_ids`."""
+        if doc_ids is not None and len(doc_ids) == 0:
+            return []
+
         total = self._collection.count()
         if total == 0:
             return []
 
+        where_filter = None
+        if doc_ids is not None:
+            unique_ids = list(dict.fromkeys(doc_ids))
+            where_filter = (
+                {"doc_id": unique_ids[0]}
+                if len(unique_ids) == 1
+                else {"doc_id": {"$in": unique_ids}}
+            )
+
         effective_k = min(top_k, total)
-        result = self._collection.query(
-            query_embeddings=[query_embedding],
-            n_results=effective_k,
-            include=["documents", "metadatas", "distances"],
-        )
+        query_kwargs: dict[str, Any] = {
+            "query_embeddings": [query_embedding],
+            "n_results": effective_k,
+            "include": ["documents", "metadatas", "distances"],
+        }
+        if where_filter is not None:
+            query_kwargs["where"] = where_filter
+
+        result = self._collection.query(**query_kwargs)
 
         ids = (result.get("ids") or [[]])[0]
         docs = (result.get("documents") or [[]])[0]

@@ -26,7 +26,11 @@ def check_llm_status(service: TruthGuardService) -> dict:
     except LLMError as exc:
         return {
             "reachable": False,
+            "base_url": service.settings.llm.base_url,
+            "profile": service.settings.llm.profile,
+            "primary_model": service.settings.llm.primary_model,
             "configured_model": service.settings.llm.model_name,
+            "is_primary_configured": service.settings.llm.is_primary_configured,
             "model_available": False,
             "installed_models": [],
             "error": str(exc),

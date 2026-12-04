@@ -138,3 +138,41 @@ def test_synthesizer_rejects_empty_question_and_propagates_timeout() -> None:
 
     with pytest.raises(LLMTimeoutError):
         agent.synthesize("How many leave days?", _sample_evidence())
+
+
+def test_synthesizer_builds_grounded_fallback_claim_when_llm_omits_claims() -> None:
+    cfg = LLMConfig(model_name="openai/gpt-oss-20b")
+    mock_http = MagicMock(spec=httpx.Client)
+    mock_http.post.return_value = _chat_ok(
+        {
+            "candidate_answer": "Employees can carry forward 12 leave days under Revision v2.",
+            "claims": [],
+            "missing_information": [],
+            "insufficient_evidence": False,
+            "notes": "",
+        }
+    )
+    agent = SynthesizerAgent(llm_client=LlamaCppClient(config=cfg, http_client=mock_http))
+    output = agent.synthesize("How many leave days can I carry forward?", _sample_evidence())
+
+    assert len(output.claims) == 1
+    assert "HR_Policy_Revision_v2.txt" in output.claims[0].source_doc_names
+    assert "hr_v2_chunk_0000" in output.claims[0].evidence_chunk_ids
+
+
+def test_synthesizer_does_not_invent_citation_for_ungrounded_answer_with_empty_claims() -> None:
+    cfg = LLMConfig(model_name="openai/gpt-oss-20b")
+    mock_http = MagicMock(spec=httpx.Client)
+    mock_http.post.return_value = _chat_ok(
+        {
+            "candidate_answer": "Employees receive a free corporate car.",
+            "claims": [],
+            "missing_information": [],
+            "insufficient_evidence": False,
+            "notes": "",
+        }
+    )
+    agent = SynthesizerAgent(llm_client=LlamaCppClient(config=cfg, http_client=mock_http))
+    output = agent.synthesize("Do employees receive a corporate car?", _sample_evidence())
+
+    assert output.claims == []

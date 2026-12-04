@@ -45,6 +45,11 @@ class AppSettings(BaseModel):
     retrieval_top_k: int = 6
     semantic_weight: float = 0.6
     keyword_weight: float = 0.4
+    # Empirically validated on all-MiniLM-L6-v2 + BM25Okapi across eval + off-topic queries:
+    # Off-topic semantic hits peak around ~0.43; relevant hits start >=0.51 without strong BM25.
+    min_semantic_relevance: float = 0.48
+    min_combined_relevance: float = 0.28
+    min_bm25_raw_score: float = 1.0
     embedding_model: str = Field(
         default_factory=lambda: os.getenv("TRUTHGUARD_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
     )

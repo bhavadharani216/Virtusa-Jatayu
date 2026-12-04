@@ -52,12 +52,15 @@ _MONTHS = {
 }
 
 _ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_DAY_MONTH_YEAR_RE = re.compile(
+    r"\b(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})\b"
+)
 _MONTH_DAY_YEAR_RE = re.compile(
     r"\b([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\b"
 )
 _MONTH_YEAR_RE = re.compile(r"\b([A-Za-z]+)\s+(\d{4})\b")
 _VERSION_RE = re.compile(
-    r"(?:version|rev(?:ision)?|policy)\s*[:#-]?\s*(v?\d+(?:\.\d+)*)|(?:^|[_\-\s])(v\d+(?:\.\d+)*)\b",
+    r"(?:version|rev(?:ision)?|policy)\s*[:#-]?\s*(?:(?:version|rev(?:ision)?)\s+)?(v?\d+(?:\.\d+)*)|(?:^|[_\-\s])(v\d+(?:\.\d+)*)\b",
     re.IGNORECASE,
 )
 _SUPERSEDES_RE = re.compile(
@@ -125,6 +128,15 @@ def _parse_date_from_text(snippet: str) -> str | None:
         if month_num:
             day = int(mdy_match.group(2))
             year = int(mdy_match.group(3))
+            if 1 <= day <= 31:
+                return f"{year:04d}-{month_num:02d}-{day:02d}"
+
+    dmy_match = _DAY_MONTH_YEAR_RE.search(snippet)
+    if dmy_match:
+        month_num = _MONTHS.get(dmy_match.group(2).lower())
+        if month_num:
+            day = int(dmy_match.group(1))
+            year = int(dmy_match.group(3))
             if 1 <= day <= 31:
                 return f"{year:04d}-{month_num:02d}-{day:02d}"
 
@@ -483,6 +495,12 @@ class MetadataRepository:
         with self._connect() as conn:
             cursor = conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
             return cursor.rowcount > 0
+
+    def clear_documents(self) -> int:
+        """Delete all documents and chunks from SQLite while preserving ledger audit history."""
+        with self._connect() as conn:
+            cursor = conn.execute("DELETE FROM documents")
+            return cursor.rowcount
 
 
 def _metadata_for_chunk(doc: DocumentMetadata) -> dict[str, Any]:

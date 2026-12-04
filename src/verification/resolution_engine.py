@@ -411,9 +411,26 @@ class ResolutionEngine:
             )
 
         # If Critic flagged unresolved AND no supported claims back the top document(s), remain UNRESOLVED
-        if not supported_claims and (
-            verification_report.unsupported_claims_detected
-            or verification_report.recommended_unresolved
+        # unless explicit supersession or authority rules already eliminated all active conflicts
+        # and the Synthesizer directly grounded its claims in the sole winning authoritative source.
+        grounded_top_claims = [
+            sc
+            for sc in synthesizer_output.claims
+            if any(name in top_doc_names for name in sc.source_doc_names)
+        ]
+        resolved_by_precedence = (
+            not active_conflicts
+            and len(top_authority_docs) == 1
+            and bool(superseded_ids or lower_authority_docs)
+            and bool(grounded_top_claims)
+        )
+        if (
+            not supported_claims
+            and not resolved_by_precedence
+            and (
+                verification_report.unsupported_claims_detected
+                or verification_report.recommended_unresolved
+            )
         ):
             return ResolutionResult(
                 question=cleaned_question,
